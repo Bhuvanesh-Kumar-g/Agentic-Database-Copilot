@@ -69,7 +69,7 @@ User Question
      ▼
 [6] Insight Agent       → Writes 2–4 sentence plain-English business insight
 ```
-
+![Universal Agentic Data Copilot](Screenshot%202026-07-09%20102832.png)
 ---
 
 ## Permission Levels

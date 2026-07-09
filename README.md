@@ -15,6 +15,7 @@ Upload your data and ask questions like:
 
 The 6-agent AI pipeline generates SQL, validates it, runs it, and gives you a chart or table plus a plain-English business insight.
 
+![Universal Agentic Data Copilot](/Screenshot%202026-07-09%20102515.png)
 ---
 
 ## Quick Start

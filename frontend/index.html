@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>DB Copilot — Business Analyst AI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0D1117;--bg2:#161B27;--bg3:#1E2535;--bg4:#252D3F;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);
+  --accent:#4B8FFF;--accent2:#3A72CC;
+  --green:#34D399;--amber:#FBBF24;--red:#F87171;--purple:#A78BFA;--cyan:#38BDF8;
+  --txt:#F1F5F9;--txt2:#94A3B8;--txt3:#64748B;
+  --code:#141921;--radius:10px;
+  --font:system-ui,-apple-system,sans-serif;--mono:'Fira Code',ui-monospace,monospace;
+}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--font);font-size:14px}
+button{cursor:pointer;border:none;font-family:var(--font)}
+input,select,textarea{font-family:var(--font)}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:3px}
+.view{display:none}.view.active{display:flex}
+
+/* ══ SETUP ══════════════════════════════════════════════════════════════════ */
+#setup-view{min-height:100vh;flex-direction:column;align-items:center;justify-content:center;
+  padding:24px;background:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(75,143,255,.14),transparent)}
+
+.setup-card{width:100%;max-width:720px;background:var(--bg2);border:1px solid var(--border);
+  border-radius:16px;padding:40px}
+
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.logo-icon{width:38px;height:38px;background:var(--accent);border-radius:9px;display:grid;place-items:center;font-size:20px}
+.logo-text{font-size:21px;font-weight:800;letter-spacing:-.3px}
+.logo-badge{font-size:10px;padding:2px 7px;background:rgba(75,143,255,.18);color:var(--accent);
+  border-radius:4px;font-weight:700;margin-left:4px;letter-spacing:.04em}
+.logo-sub{color:var(--txt2);font-size:13px;margin-bottom:28px}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;background:var(--bg3);border-radius:9px;padding:4px;margin-bottom:22px}
+.tab-btn{flex:1;padding:8px 12px;border-radius:6px;background:transparent;color:var(--txt2);
+  font-size:12px;font-weight:600;transition:all .14s}
+.tab-btn.active{background:var(--bg2);color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.tab-panel{display:none}.tab-panel.active{display:block}
+
+/* Drop zone */
+.dropzone{border:2px dashed var(--border);border-radius:var(--radius);padding:44px 24px;
+  text-align:center;cursor:pointer;transition:all .18s;background:var(--code);position:relative}
+.dropzone:hover,.dropzone.over{border-color:var(--accent);background:rgba(75,143,255,.06)}
+.dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-icon{font-size:38px;margin-bottom:10px}
+.drop-title{font-size:15px;font-weight:700;margin-bottom:5px}
+.drop-sub{color:var(--txt2);font-size:12px}
+.drop-hint{color:var(--txt3);font-size:11px;margin-top:6px}
+.accept-badge{display:inline-flex;gap:5px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+.ext-tag{padding:2px 8px;background:var(--bg4);border:1px solid var(--border);border-radius:4px;
+  font-size:10px;font-family:var(--mono);color:var(--txt2)}
+
+/* File list */
+.file-list{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.file-chip{display:flex;align-items:center;justify-content:space-between;
+  padding:7px 12px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)}
+.file-chip-name{font-family:var(--mono);font-size:11px;color:var(--green)}
+.file-chip-remove{background:none;color:var(--txt3);font-size:16px;transition:color .12s}
+.file-chip-remove:hover{color:var(--red)}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group.full{grid-column:1/-1}
+.form-label{font-size:11px;color:var(--txt2);font-weight:600}
+.form-input{background:var(--code);border:1px solid var(--border);color:var(--txt);
+  border-radius:6px;padding:8px 11px;font-size:13px;transition:border-color .14s;outline:none}
+.form-input:focus{border-color:var(--accent)}
+.env-hint{color:var(--txt3);font-size:11px}
+
+/* Permission */
+.perm-section{margin-top:22px}
+.perm-label{font-size:12px;font-weight:700;margin-bottom:9px;color:var(--txt2);text-transform:uppercase;letter-spacing:.05em}
+.perm-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.perm-card{border:1px solid var(--border);border-radius:9px;padding:11px;cursor:pointer;
+  transition:all .14s;background:var(--code)}
+.perm-card:hover{border-color:rgba(255,255,255,.2)}
+.perm-card.sel{border-color:var(--accent);background:rgba(75,143,255,.09)}
+.perm-card input{display:none}
+.perm-name{font-size:11px;font-weight:800;margin-bottom:3px}
+.perm-desc{font-size:10px;color:var(--txt3);line-height:1.4}
+.perm-read .perm-name{color:var(--green)}.perm-mod .perm-name{color:var(--amber)}.perm-admin .perm-name{color:var(--red)}
+
+.connect-btn{width:100%;margin-top:18px;padding:12px;background:var(--accent);color:#fff;
+  border-radius:8px;font-size:14px;font-weight:700;transition:background .14s}
+.connect-btn:hover:not(:disabled){background:var(--accent2)}
+.connect-btn:disabled{opacity:.45;cursor:not-allowed}
+.setup-err{margin-top:10px;padding:10px 14px;background:rgba(248,113,113,.1);
+  border:1px solid rgba(248,113,113,.3);border-radius:6px;color:var(--red);font-size:12px;display:none}
+
+/* ══ CHAT ════════════════════════════════════════════════════════════════════ */
+#chat-view{height:100vh;flex-direction:row;overflow:hidden}
+
+/* Sidebar */
+.sidebar{width:268px;min-width:268px;background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden}
+.sb-header{padding:14px 16px;border-bottom:1px solid var(--border)}
+.sb-logo{display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.sb-logo-icon{width:26px;height:26px;background:var(--accent);border-radius:6px;display:grid;place-items:center;font-size:13px}
+.sb-logo-text{font-size:13px;font-weight:800}
+.db-badge{display:flex;align-items:center;gap:6px;padding:5px 9px;background:var(--bg3);
+  border-radius:6px;font-size:11px;color:var(--txt2);margin-bottom:5px}
+.db-dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0}
+.db-type{font-weight:700;color:var(--accent)}
+.db-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+.perm-badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:9px;font-weight:800;letter-spacing:.05em}
+.perm-badge.read_only{background:rgba(52,211,153,.15);color:var(--green)}
+.perm-badge.read_modify{background:rgba(251,191,36,.15);color:var(--amber)}
+.perm-badge.admin{background:rgba(248,113,113,.15);color:var(--red)}
+
+.schema-explorer{flex:1;overflow-y:auto;padding:10px}
+.schema-title{font-size:10px;font-weight:700;color:var(--txt3);text-transform:uppercase;
+  letter-spacing:.07em;padding:4px 4px 7px}
+.table-item{margin-bottom:3px}
+.table-hdr{display:flex;align-items:center;gap:6px;padding:6px 7px;border-radius:6px;
+  cursor:pointer;transition:background .12s;font-size:11px;font-weight:700;user-select:none}
+.table-hdr:hover{background:var(--bg3)}.table-hdr.open{background:var(--bg3);color:var(--accent)}
+.tbl-arrow{font-size:9px;transition:transform .14s;color:var(--txt3)}
+.table-hdr.open .tbl-arrow{transform:rotate(90deg)}
+.col-list{padding-left:22px;padding-bottom:3px;display:none}
+.table-hdr.open+.col-list{display:block}
+.col-item{display:flex;align-items:center;gap:5px;padding:2px 3px;font-size:10px;color:var(--txt2)}
+.col-name{font-family:var(--mono)}.col-type{color:var(--txt3);font-size:9px}
+.col-pk{color:var(--amber);font-size:8px;font-weight:800}.col-fk{color:var(--purple);font-size:8px;font-weight:800}
+
+.sb-footer{padding:10px 14px;border-top:1px solid var(--border)}
+.disc-btn{width:100%;padding:7px;background:var(--bg3);color:var(--txt2);
+  border-radius:6px;font-size:11px;border:1px solid var(--border);transition:all .14s}
+.disc-btn:hover{color:var(--red);border-color:var(--red)}
+
+/* Main */
+.chat-main{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.chat-hdr{padding:12px 20px;border-bottom:1px solid var(--border);font-size:12px;
+  color:var(--txt2);display:flex;align-items:center;gap:8px}
+.chat-hdr-title{font-weight:600;color:var(--txt)}
+
+.chat-msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:18px}
+
+/* Empty state */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;color:var(--txt3);text-align:center;padding:40px}
+.empty-icon{font-size:48px}.empty-title{font-size:15px;font-weight:700;color:var(--txt2)}
+.empty-sub{font-size:12px;max-width:300px;line-height:1.6}
+.suggestions{display:flex;flex-direction:column;gap:6px;margin-top:10px;width:100%;max-width:480px}
+.sug-btn{padding:9px 16px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;
+  font-size:12px;color:var(--txt2);cursor:pointer;transition:all .14s;text-align:left}
+.sug-btn:hover{border-color:var(--accent);color:var(--txt)}
+.sug-loader{color:var(--txt3);font-size:11px;margin-top:4px}
+
+/* Messages */
+.msg{display:flex;flex-direction:column;gap:4px}
+.msg-user{align-self:flex-end;max-width:76%;background:var(--accent);color:#fff;
+  padding:9px 13px;border-radius:12px 12px 2px 12px;font-size:13px;line-height:1.5}
+.msg-bot{max-width:100%}
+
+/* Response card */
+.resp-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+
+/* KPI card */
+.kpi-wrap{padding:20px 16px;display:flex;align-items:center;gap:16px}
+.kpi-val{font-size:36px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.kpi-label{font-size:12px;color:var(--txt2);margin-top:3px}
+
+/* Agent trace */
+.trace-bar{display:flex;align-items:center;gap:5px;padding:9px 13px;
+  border-bottom:1px solid var(--border);flex-wrap:wrap}
+.ag-badge{display:flex;align-items:center;gap:3px;padding:3px 7px;border-radius:10px;font-size:10px;font-weight:700}
+.ag-badge.done{background:rgba(52,211,153,.15);color:var(--green)}
+.ag-badge.error{background:rgba(248,113,113,.15);color:var(--red)}
+.ag-badge.skipped{background:rgba(148,163,184,.08);color:var(--txt3)}
+.ag-badge.loading{background:rgba(75,143,255,.15);color:var(--accent);animation:pulse .7s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* SQL block */
+.sql-block{padding:13px 14px;border-bottom:1px solid var(--border);position:relative}
+.blk-label{font-size:9px;font-weight:800;color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.sql-code{font-family:var(--mono);font-size:11px;color:#7DD3FC;background:var(--code);
+  padding:9px 11px;border-radius:6px;white-space:pre-wrap;word-break:break-all;
+  line-height:1.6;max-height:160px;overflow-y:auto}
+.copy-btn{position:absolute;top:13px;right:13px;background:var(--bg3);color:var(--txt2);
+  border:1px solid var(--border);border-radius:4px;padding:3px 8px;font-size:10px;transition:all .13s}
+.copy-btn:hover{color:var(--txt)}
+
+/* Result tabs */
+.result-area{padding:13px 14px;border-bottom:1px solid var(--border)}
+.rtabs{display:flex;gap:5px;margin-bottom:9px}
+.rtab{padding:4px 10px;background:none;color:var(--txt3);border-radius:4px;font-size:11px;
+  font-weight:700;border:1px solid transparent;transition:all .13s}
+.rtab.active{background:var(--bg3);color:var(--txt);border-color:var(--border)}
+.rpanel{display:none}.rpanel.active{display:block}
+
+/* Data table */
+.dtbl-wrap{overflow-x:auto;max-height:280px;border-radius:6px}
+.dtbl{width:100%;border-collapse:collapse;font-size:11px}
+.dtbl th{padding:7px 11px;background:var(--bg3);color:var(--txt2);font-weight:700;text-align:left;
+  white-space:nowrap;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1}
+.dtbl td{padding:6px 11px;border-bottom:1px solid rgba(255,255,255,.03);
+  font-family:var(--mono);font-size:10px;color:var(--txt2);white-space:nowrap;
+  max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.dtbl tr:last-child td{border-bottom:none}
+.dtbl tr:hover td{background:rgba(255,255,255,.02)}
+.null-v{color:var(--txt3);font-style:italic}
+.row-ct{font-size:10px;color:var(--txt3);margin-top:5px}
+
+.chart-wrap{max-height:260px;display:flex;justify-content:center;align-items:center}
+
+/* Insight */
+.insight{padding:11px 14px;font-size:12px;color:var(--txt2);line-height:1.65;
+  border-bottom:1px solid var(--border)}
+
+/* Action bar */
+.action-bar{padding:9px 13px;display:flex;align-items:center;gap:7px}
+.act-btn{padding:5px 10px;background:var(--bg3);color:var(--txt2);border:1px solid var(--border);
+  border-radius:5px;font-size:10px;transition:all .13s;font-weight:600}
+.act-btn:hover{color:var(--txt);border-color:var(--border2)}
+
+/* Error / confirm / success */
+.err-card{padding:13px;background:rgba(248,113,113,.08);border-left:3px solid var(--red)}
+.err-card p{color:var(--red);font-size:12px}
+.warn-card{padding:13px;background:rgba(251,191,36,.08);border-left:3px solid var(--amber)}
+.warn-card p{color:var(--amber);font-size:12px;margin-bottom:9px}
+.confirm-in{background:var(--code);border:1px solid var(--border);color:var(--txt);
+  border-radius:6px;padding:7px 10px;font-family:var(--mono);font-size:11px;width:100%;
+  margin-bottom:7px;outline:none}
+.confirm-in:focus{border-color:var(--amber)}
+.c-btns{display:flex;gap:7px}
+.btn-go{padding:6px 13px;background:var(--red);color:#fff;border-radius:6px;font-size:11px;font-weight:700}
+.btn-cancel{padding:6px 13px;background:var(--bg3);color:var(--txt2);border:1px solid var(--border);
+  border-radius:6px;font-size:11px}
+.ok-card{padding:13px;display:flex;align-items:center;gap:9px}
+.ok-icon{font-size:18px}.ok-msg{font-size:12px;color:var(--green)}
+
+/* Thinking */
+.think-card{padding:14px 13px;display:flex;align-items:center;gap:9px}
+.dots{display:flex;gap:4px}
+.dots span{width:6px;height:6px;border-radius:50%;background:var(--accent);
+  animation:bounce .7s ease-in-out infinite}
+.dots span:nth-child(2){animation-delay:.13s}.dots span:nth-child(3){animation-delay:.26s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+.think-lbl{font-size:12px;color:var(--txt2)}
+
+/* Input */
+.input-wrap{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:9px;background:var(--bg)}
+.chat-in{flex:1;background:var(--bg2);border:1px solid var(--border);color:var(--txt);
+  border-radius:10px;padding:10px 13px;font-size:13px;outline:none;
+  transition:border-color .14s;resize:none;height:42px;line-height:1.4}
+.chat-in:focus{border-color:var(--accent)}
+.send-btn{width:42px;height:42px;background:var(--accent);color:#fff;border-radius:10px;
+  font-size:18px;display:grid;place-items:center;flex-shrink:0;transition:background .14s}
+.send-btn:hover:not(:disabled){background:var(--accent2)}
+.send-btn:disabled{opacity:.35;cursor:not-allowed}
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP ═══════════════════════════════════════════════════════════════ -->
+<div id="setup-view" class="view active">
+<div class="setup-card">
+  <div class="logo">
+    <div class="logo-icon">🗄</div>
+    <div class="logo-text">DB Copilot</div>
+    <span class="logo-badge">BUSINESS ANALYST AI</span>
+  </div>
+  <p class="logo-sub">Query any database in plain English · SQL files · Excel · CSV · Live MySQL</p>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('sql')">📄 SQL File</button>
+    <button class="tab-btn" onclick="switchTab('excel')">📊 Excel / CSV</button>
+    <button class="tab-btn" onclick="switchTab('mysql')">🔌 MySQL</button>
+  </div>
+
+  <!-- SQL tab -->
+  <div id="tab-sql" class="tab-panel active">
+    <div class="dropzone" id="dz-sql"
+         ondragover="dzOver(event,'dz-sql')" ondragleave="dzLeave('dz-sql')" ondrop="dzDrop(event,'sql')"
+         onclick="document.getElementById('fi-sql').click()">
+      <input type="file" id="fi-sql" accept=".sql" multiple onchange="fileSelect(event,'sql')"/>
+      <div class="drop-icon">📄</div>
+      <div class="drop-title">Drag &amp; drop SQL dump(s) here</div>
+      <div class="drop-sub">or click to browse</div>
+      <div class="drop-hint">Supports MySQL dump files · Multiple files merge automatically</div>
+      <div class="accept-badge">
+        <span class="ext-tag">.sql</span>
+      </div>
+    </div>
+    <div class="file-list" id="fl-sql"></div>
+  </div>
+
+  <!-- Excel / CSV tab -->
+  <div id="tab-excel" class="tab-panel">
+    <div class="dropzone" id="dz-excel"
+         ondragover="dzOver(event,'dz-excel')" ondragleave="dzLeave('dz-excel')" ondrop="dzDrop(event,'excel')"
+         onclick="document.getElementById('fi-excel').click()">
+      <input type="file" id="fi-excel" accept=".xlsx,.xlsm,.csv" onchange="fileSelect(event,'excel')"/>
+      <div class="drop-icon">📊</div>
+      <div class="drop-title">Drag &amp; drop your data file here</div>
+      <div class="drop-sub">or click to browse</div>
+      <div class="drop-hint">Each Excel sheet becomes a queryable table · CSV auto-detected</div>
+      <div class="accept-badge">
+        <span class="ext-tag">.xlsx</span>
+        <span class="ext-tag">.xlsm</span>
+        <span class="ext-tag">.csv</span>
+      </div>
+    </div>
+    <div class="file-list" id="fl-excel"></div>
+  </div>
+
+  <!-- MySQL tab -->
+  <div id="tab-mysql" class="tab-panel">
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">Host</label>
+        <input class="form-input" id="my-host" value="localhost"/></div>
+      <div class="form-group"><label class="form-label">Port</label>
+        <input class="form-input" id="my-port" type="number" value="3306"/></div>
+      <div class="form-group"><label class="form-label">Username</label>
+        <input class="form-input" id="my-user" placeholder="root"/></div>
+      <div class="form-group"><label class="form-label">Password</label>
+        <input class="form-input" id="my-pass" type="password" placeholder="••••••••"/>
+        <span class="env-hint">💡 Set MYSQL_PASSWORD in .env to pre-fill</span></div>
+      <div class="form-group full"><label class="form-label">Database name</label>
+        <input class="form-input" id="my-db" placeholder="my_database"/></div>
+    </div>
+  </div>
+
+  <!-- Permission -->
+  <div class="perm-section">
+    <div class="perm-label">Access permission level</div>
+    <div class="perm-grid">
+      <label class="perm-card perm-read sel" onclick="selPerm('read_only',this)">
+        <input type="radio" name="perm" value="read_only" checked/>
+        <div class="perm-name">🔒 Read Only</div>
+        <div class="perm-desc">SELECT only — safe for exploration and analysis.</div>
+      </label>
+      <label class="perm-card perm-mod" onclick="selPerm('read_modify',this)">
+        <input type="radio" name="perm" value="read_modify"/>
+        <div class="perm-name">✏️ Read + Modify</div>
+        <div class="perm-desc">SELECT, INSERT, UPDATE, DELETE with confirmation.</div>
+      </label>
+      <label class="perm-card perm-admin" onclick="selPerm('admin',this)">
+        <input type="radio" name="perm" value="admin"/>
+        <div class="perm-name">⚡ Full Admin</div>
+        <div class="perm-desc">All operations including DROP, ALTER, TRUNCATE.</div>
+      </label>
+    </div>
+  </div>
+  <button class="connect-btn" id="conn-btn" onclick="handleConnect()">Start Querying →</button>
+  <div class="setup-err" id="setup-err"></div>
+</div>
+</div>
+
+<!-- ══ CHAT ════════════════════════════════════════════════════════════════ -->
+<div id="chat-view" class="view">
+  <div class="sidebar">
+    <div class="sb-header">
+      <div class="sb-logo">
+        <div class="sb-logo-icon">🗄</div>
+        <div class="sb-logo-text">DB Copilot</div>
+      </div>
+      <div class="db-badge">
+        <div class="db-dot"></div>
+        <span class="db-type" id="sb-type">SQLite</span>
+        <span class="db-name" id="sb-name"></span>
+      </div>
+      <div id="sb-perm" class="perm-badge read_only">READ ONLY</div>
+    </div>
+    <div class="schema-explorer">
+      <div class="schema-title">Tables</div>
+      <div id="tbl-list"></div>
+    </div>
+    <div class="sb-footer">
+      <button class="disc-btn" onclick="disconnect()">↩ Disconnect</button>
+    </div>
+  </div>
+
+  <div class="chat-main">
+    <div class="chat-hdr">
+      <span>🤖</span>
+      <span class="chat-hdr-title">Ask anything about your data</span>
+    </div>
+    <div class="chat-msgs" id="chat-msgs">
+      <div class="empty" id="empty-state">
+        <div class="empty-icon">💬</div>
+        <div class="empty-title">Your data is loaded — start asking</div>
+        <div class="empty-sub">The AI understands your schema and can write SQL, draw charts, and give business insights.</div>
+        <div class="sug-loader" id="sug-loader">✨ Generating starter questions…</div>
+        <div class="suggestions" id="suggestions"></div>
+      </div>
+    </div>
+    <div class="input-wrap">
+      <textarea class="chat-in" id="chat-in" placeholder="e.g. Show me monthly revenue trend for 2024 …" onkeydown="handleKey(event)"></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendQ()" title="Send (Enter)">↑</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── State ── */
+let SID='',PERM='read_only',DB_TYPE='sqlite',DB_NAME='',SCHEMA={};
+let sqlFiles=[],excelFile=null,pendingConfirm=null;
+let charts={};
+
+/* ── Setup tabs ── */
+function switchTab(t){
+  ['sql','excel','mysql'].forEach(x=>{
+    document.getElementById(`tab-${x}`).classList.toggle('active',x===t);
+    document.querySelectorAll('.tab-btn')[['sql','excel','mysql'].indexOf(x)].classList.toggle('active',x===t);
+  });
+}
+function selPerm(v,el){
+  PERM=v;
+  document.querySelectorAll('.perm-card').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+/* ── Drag & drop ── */
+function dzOver(e,id){e.preventDefault();document.getElementById(id).classList.add('over')}
+function dzLeave(id){document.getElementById(id).classList.remove('over')}
+function dzDrop(e,mode){
+  e.preventDefault();
+  const id=mode==='sql'?'dz-sql':'dz-excel';
+  document.getElementById(id).classList.remove('over');
+  const files=[...e.dataTransfer.files];
+  if(mode==='sql') addSQL(files);
+  else addExcel(files);
+}
+function fileSelect(e,mode){
+  const files=[...e.target.files];
+  if(mode==='sql') addSQL(files);
+  else addExcel(files);
+  e.target.value='';
+}
+function addSQL(files){
+  files.filter(f=>f.name.endsWith('.sql')).forEach(f=>{
+    if(!sqlFiles.find(x=>x.name===f.name)) sqlFiles.push(f);
+  });
+  renderFL('fl-sql',sqlFiles,f=>sqlFiles=sqlFiles.filter(x=>x.name!==f));
+}
+function addExcel(files){
+  const f=files.find(f=>/\.(xlsx|xlsm|csv)$/i.test(f.name));
+  if(f){excelFile=f;renderFL('fl-excel',[f],()=>{excelFile=null;renderFL('fl-excel',[],null)})}
+}
+function renderFL(id,files,onRemove){
+  document.getElementById(id).innerHTML=files.map(f=>`
+    <div class="file-chip">
+      <span class="file-chip-name">📄 ${f.name}</span>
+      <button class="file-chip-remove" onclick="(${onRemove.toString()})('${f.name}');renderFL('${id}',sqlFiles,null)">×</button>
+    </div>`).join('');
+}
+
+function showErr(m){const e=document.getElementById('setup-err');e.textContent=m;e.style.display='block'}
+function hideErr(){document.getElementById('setup-err').style.display='none'}
+
+/* ── Connect ── */
+async function handleConnect(){
+  hideErr();
+  const btn=document.getElementById('conn-btn');
+  btn.disabled=true;btn.textContent='Connecting…';
+  try{
+    const active=document.querySelector('.tab-panel.active')?.id?.replace('tab-','');
+    if(active==='sql')        await connectSQL();
+    else if(active==='excel') await connectExcel();
+    else                      await connectMySQL();
+  }catch(e){showErr(e.message||'Connection failed')}
+  finally{btn.disabled=false;btn.textContent='Start Querying →'}
+}
+async function connectSQL(){
+  if(!sqlFiles.length) throw new Error('Please select at least one .sql file.');
+  const fd=new FormData();fd.append('file',sqlFiles[0]);fd.append('permission',PERM);
+  const r=await fetch('/upload-schema',{method:'POST',body:fd});
+  const d=await r.json();if(!r.ok) throw new Error(d.detail||'Upload failed');
+  SID=d.session_id;SCHEMA=d.schema;DB_TYPE='sqlite';DB_NAME=sqlFiles.map(f=>f.name).join(', ');
+  for(let i=1;i<sqlFiles.length;i++){
+    const fd2=new FormData();fd2.append('file',sqlFiles[i]);
+    await fetch(`/add-file/${SID}`,{method:'POST',body:fd2});
+  }
+  if(sqlFiles.length>1){const sr=await fetch(`/schema/${SID}`);const sd=await sr.json();SCHEMA=sd.schema}
+  enterChat();
+}
+async function connectExcel(){
+  if(!excelFile) throw new Error('Please select an Excel or CSV file.');
+  const fd=new FormData();fd.append('file',excelFile);fd.append('permission',PERM);
+  const r=await fetch('/upload-data',{method:'POST',body:fd});
+  const d=await r.json();if(!r.ok) throw new Error(d.detail||'Upload failed');
+  SID=d.session_id;SCHEMA=d.schema;DB_TYPE='sqlite';DB_NAME=excelFile.name;
+  // Show row count summary in toast-style
+  const counts=d.table_row_counts||{};
+  const info=Object.entries(counts).map(([t,n])=>`${t}: ${n.toLocaleString()} rows`).join(' · ');
+  console.log('Loaded:',info);
+  enterChat();
+}
+async function connectMySQL(){
+  const payload={host:document.getElementById('my-host').value||'localhost',
+    port:parseInt(document.getElementById('my-port').value)||3306,
+    user:document.getElementById('my-user').value,
+    password:document.getElementById('my-pass').value,
+    database:document.getElementById('my-db').value,permission:PERM};
+  if(!payload.user)     throw new Error('Username required.');
+  if(!payload.database) throw new Error('Database name required.');
+  const r=await fetch('/connect-db',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d=await r.json();if(!r.ok) throw new Error(d.detail||'MySQL failed');
+  SID=d.session_id;SCHEMA=d.schema;DB_TYPE='mysql';DB_NAME=payload.database;
+  enterChat();
+}
+
+/* ── Enter chat ── */
+function enterChat(){
+  document.getElementById('setup-view').classList.remove('active');
+  document.getElementById('chat-view').classList.add('active');
+  document.getElementById('sb-type').textContent=DB_TYPE==='sqlite'?'SQLite':'MySQL';
+  document.getElementById('sb-name').textContent=DB_NAME;
+  const pb=document.getElementById('sb-perm');
+  pb.className=`perm-badge ${PERM}`;
+  pb.textContent=PERM==='read_only'?'READ ONLY':PERM==='read_modify'?'READ + MODIFY':'FULL ADMIN';
+  renderSchema();
+  loadSuggestions();
+  document.getElementById('chat-in').focus();
+}
+
+/* ── Schema explorer ── */
+function renderSchema(){
+  const tables=SCHEMA.tables||{};
+  document.getElementById('tbl-list').innerHTML=Object.entries(tables).map(([t,info])=>{
+    const cols=(info.columns||[]).map(c=>`
+      <div class="col-item">
+        <span class="col-name">${esc(c.name)}</span>
+        <span class="col-type">${esc(c.type)}</span>
+        ${c.primary_key?'<span class="col-pk">PK</span>':''}
+        ${c.foreign_key?'<span class="col-fk">FK</span>':''}
+      </div>`).join('');
+    return `<div class="table-item">
+      <div class="table-hdr" onclick="this.classList.toggle('open')">
+        <span class="tbl-arrow">▶</span><span>🗃</span><span>${esc(t)}</span>
+      </div>
+      <div class="col-list">${cols}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ── Suggestions ── */
+async function loadSuggestions(){
+  try{
+    const r=await fetch(`/suggestions/${SID}`);
+    const d=await r.json();
+    document.getElementById('sug-loader').remove();
+    if(d.suggestions?.length){
+      document.getElementById('suggestions').innerHTML=
+        d.suggestions.map(q=>`<button class="sug-btn" onclick="useQ('${esc(q)}')">${esc(q)}</button>`).join('');
+    }
+  }catch(e){
+    const el=document.getElementById('sug-loader');
+    if(el) el.textContent='';
+  }
+}
+function useQ(q){document.getElementById('chat-in').value=q;document.getElementById('chat-in').focus()}
+
+/* ── Disconnect ── */
+function disconnect(){
+  SID='';SCHEMA={};sqlFiles=[];excelFile=null;
+  document.getElementById('chat-msgs').innerHTML=
+    '<div class="empty" id="empty-state"><div class="empty-icon">💬</div><div class="empty-title">Start with a question</div></div>';
+  document.getElementById('chat-view').classList.remove('active');
+  document.getElementById('setup-view').classList.add('active');
+}
+
+/* ── Send query ── */
+function handleKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendQ()}}
+
+async function sendQ(confirmedPayload=null){
+  const inp=document.getElementById('chat-in');
+  const question=confirmedPayload?confirmedPayload.question:inp.value.trim();
+  if(!question)return;
+  const empty=document.getElementById('empty-state');if(empty)empty.remove();
+  if(!confirmedPayload){appendUser(question);inp.value=''}
+  const thinkId=appendThink();
+  setSend(false);
+  const payload=confirmedPayload||{question,session_id:SID,permission:PERM};
+  try{
+    const r=await fetch('/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json();
+    removeEl(thinkId);appendBot(question,d);
+  }catch(e){removeEl(thinkId);appendErr('Network error: '+e.message)}
+  finally{setSend(true)}
+}
+function setSend(on){
+  document.getElementById('send-btn').disabled=!on;
+  document.getElementById('chat-in').disabled=!on;
+}
+
+/* ── Append helpers ── */
+function appendUser(t){
+  const el=mk('div','msg');el.innerHTML=`<div class="msg-user">${esc(t)}</div>`;
+  msgs().appendChild(el);sd()
+}
+function appendThink(){
+  const id='th-'+Date.now(),el=mk('div','msg msg-bot');el.id=id;
+  el.innerHTML=`<div class="resp-card"><div class="think-card">
+    <div class="dots"><span></span><span></span><span></span></div>
+    <div class="think-lbl">Running agents…</div></div></div>`;
+  msgs().appendChild(el);sd();return id
+}
+function appendErr(m){
+  const el=mk('div','msg msg-bot');
+  el.innerHTML=`<div class="resp-card"><div class="err-card"><p>❌ ${esc(m)}</p></div></div>`;
+  msgs().appendChild(el);sd()
+}
+
+function appendBot(question,data){
+  if(data.error){appendErr(data.error);return}
+  if(data.requires_confirmation){appendConfirm(question,data);return}
+
+  const cid='c-'+Date.now(),cnv='cv-'+Date.now();
+
+  const trace=(data.trace||[]).map(t=>
+    `<span class="ag-badge ${t.status}">${agIcon(t.agent)} ${t.agent}</span>`).join('');
+
+  const sqlHtml=data.sql?`<div class="sql-block">
+    <div class="blk-label">Generated SQL</div>
+    <pre class="sql-code">${esc(data.sql)}</pre>
+    <button class="copy-btn" onclick="copySQL(this,'${escA(data.sql)}')">Copy</button>
+  </div>`:'';
+
+  let resultHtml='',tabsHtml='';
+  const fmt=data.output_format;
+
+  if(fmt==='kpi'&&data.data?.length===1&&data.columns?.length===1){
+    const val=data.data[0][data.columns[0]];
+    resultHtml=`<div class="kpi-wrap">
+      <div><div class="kpi-val">${fmtNum(val)}</div><div class="kpi-label">${esc(data.columns[0])}</div></div>
+    </div>`;
+  } else if(fmt==='message'||(!data.data?.length&&!data.chart_data)){
+    resultHtml=`<div class="ok-card"><div class="ok-icon">✅</div>
+      <div class="ok-msg">${data.row_count!==undefined?`${data.row_count} row(s) affected.`:'Done.'}</div></div>`;
+  } else {
+    const hasT=data.data?.length>0,hasC=!!data.chart_data;
+    if(hasT) tabsHtml+=`<button class="rtab ${fmt!=='chart'?'active':''}" onclick="switchRT(this,'t-${cid}')">Table</button>`;
+    if(hasC) tabsHtml+=`<button class="rtab ${fmt==='chart'?'active':''}" onclick="switchRT(this,'c-${cid}')">Chart</button>`;
+
+    const tbl=hasT?`<div class="dtbl-wrap"><table class="dtbl">
+      <thead><tr>${(data.columns||[]).map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${(data.data||[]).map(row=>`<tr>${(data.columns||[]).map(c=>`<td>${
+        row[c]===null||row[c]===undefined?'<span class="null-v">NULL</span>':esc(String(row[c]))
+      }</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="row-ct">${data.row_count} row${data.row_count===1?'':'s'}</div>`:''
+    ;
+    const chrt=hasC?`<div class="chart-wrap"><canvas id="${cnv}"></canvas></div>`:'';
+    resultHtml=`<div class="result-area">
+      ${tabsHtml?`<div class="rtabs">${tabsHtml}</div>`:''}
+      <div class="rpanel ${fmt!=='chart'?'active':''}" id="t-${cid}">${tbl}</div>
+      <div class="rpanel ${fmt==='chart'?'active':''}" id="c-${cid}">${chrt}</div>
+    </div>`;
+  }
+
+  const insightHtml=data.explanation?`<div class="insight">💡 ${esc(data.explanation)}</div>`:'';
+  const actHtml=data.data?.length?`<div class="action-bar">
+    <button class="act-btn" onclick="dlCSV('${cid}')">⬇ CSV</button>
+  </div>`:'';
+
+  const el=mk('div','msg msg-bot');el.id=cid;
+  el.innerHTML=`<div class="resp-card">
+    <div class="trace-bar">${trace}</div>
+    ${sqlHtml}${resultHtml}${insightHtml}${actHtml}
+  </div>`;
+  el._d=data;el._cnv=cnv;
+  msgs().appendChild(el);sd();
+  if(data.chart_data&&cnv) requestAnimationFrame(()=>renderChart(cnv,data.chart_data));
+}
+
+function appendConfirm(question,data){
+  pendingConfirm={question,session_id:SID,permission:PERM,confirmed:true};
+  const needType=data.confirmation_message?.includes('CONFIRM');
+  const tr=(data.trace||[]).map(t=>`<span class="ag-badge ${t.status}">${agIcon(t.agent)} ${t.agent}</span>`).join('');
+  const el=mk('div','msg msg-bot');
+  el.innerHTML=`<div class="resp-card">
+    <div class="trace-bar">${tr}</div>
+    ${data.sql?`<div class="sql-block"><div class="blk-label">Generated SQL</div><pre class="sql-code">${esc(data.sql)}</pre></div>`:''}
+    <div class="warn-card">
+      <p>⚠️ ${esc(data.confirmation_message)}</p>
+      ${needType?`<input class="confirm-in" id="conf-in" placeholder="Type CONFIRM here"/>`:''}
+      <div class="c-btns">
+        <button class="btn-go" onclick="doConfirm(this,${needType})">Proceed</button>
+        <button class="btn-cancel" onclick="this.closest('.msg').remove();pendingConfirm=null">Cancel</button>
+      </div>
+    </div>
+  </div>`;
+  msgs().appendChild(el);sd()
+}
+function doConfirm(btn,needType){
+  if(needType){const i=document.getElementById('conf-in');if(!i||i.value.trim().toUpperCase()!=='CONFIRM'){i.style.borderColor='var(--red)';return}}
+  btn.closest('.resp-card').querySelector('.warn-card').remove();
+  sendQ(pendingConfirm);pendingConfirm=null;
+}
+function switchRT(btn,panelId){
+  btn.closest('.result-area').querySelectorAll('.rtab').forEach(b=>b.classList.remove('active'));
+  btn.closest('.result-area').querySelectorAll('.rpanel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(panelId).classList.add('active');
+}
+
+/* ── Chart ── */
+const PAL=["#4B8FFF","#34D399","#FBBF24","#F87171","#A78BFA","#FB923C","#38BDF8","#F472B6","#4ADE80","#FDE68A"];
+function renderChart(cnvId,cd){
+  const canvas=document.getElementById(cnvId);if(!canvas)return;
+  if(charts[cnvId])charts[cnvId].destroy();
+  charts[cnvId]=new Chart(canvas,{
+    type:cd.type||'bar',
+    data:{labels:cd.labels,datasets:cd.datasets},
+    options:{responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{labels:{color:'#94A3B8',font:{size:11}}}},
+      scales:cd.type==='pie'?{}:{
+        x:{ticks:{color:'#64748B'},grid:{color:'rgba(255,255,255,0.05)'}},
+        y:{ticks:{color:'#64748B'},grid:{color:'rgba(255,255,255,0.05)'}},
+      }
+    }
+  });
+}
+
+/* ── CSV download ── */
+function dlCSV(cid){
+  const el=document.getElementById(cid);if(!el?._d?.data?.length)return;
+  const{columns,data}=el._d;
+  const rows=[columns.join(','),...data.map(r=>columns.map(c=>JSON.stringify(r[c]??'')).join(','))];
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));
+  a.download='result.csv';a.click();
+}
+
+/* ── Utils ── */
+function copySQL(btn,sql){
+  navigator.clipboard.writeText(sql).then(()=>{btn.textContent='Copied!';setTimeout(()=>btn.textContent='Copy',2000)});
+}
+function agIcon(n){return{Intent:'🧠','SQL Generator':'⚙️',Safety:'🛡',Validator:'✅',Execution:'▶️',Insight:'💡'}[n]||'•'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+function escA(s){return String(s).replace(/'/g,"\\'").replace(/\n/g,'\\n')}
+function fmtNum(v){if(v===null||v===undefined)return'N/A';const n=Number(v);return isNaN(n)?String(v):n.toLocaleString()}
+function mk(tag,cls){const e=document.createElement(tag);if(cls)e.className=cls;return e}
+function msgs(){return document.getElementById('chat-msgs')}
+function sd(){const m=msgs();m.scrollTop=m.scrollHeight}
+function removeEl(id){const e=document.getElementById(id);if(e)e.remove()}
+</script>
+</body>
+</html>
